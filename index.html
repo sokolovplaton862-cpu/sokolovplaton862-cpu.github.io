@@ -4417,8 +4417,9 @@
           });
         }
 
-        // Prefetch client programs on load so data is ready when opening the portal
-        hydratePortalFromSupabase();
+       if (currentSession) {
+  hydratePortalFromSupabase();
+}
       };
 
       if (document.readyState === 'loading') {
