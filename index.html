@@ -3485,28 +3485,42 @@
           }
         },
 
-        async upsertProgram(clientObj) {
+       async upsertProgram(clientObj) {
           if (!clientObj) return { ok: false, error: 'Missing client payload' };
           try {
-            const headers = await getSupabaseHeaders(
-              { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-              { requireUserToken: true }
-            );
+            const isCoachSession = Boolean(authSession && authSession.role === 'coach');
+            const url = isCoachSession
+              ? `${SUPABASE_URL}/rest/v1/client_programs?on_conflict=client_id`
+              : `${SUPABASE_URL}/rest/v1/client_programs?client_id=eq.${encodeURIComponent(clientObj.id)}`;
+            const method = isCoachSession ? 'POST' : 'PATCH';
+            const extraHdrs = isCoachSession
+              ? { 'Prefer': 'resolution=merge-duplicates,return=minimal' }
+              : { 'Prefer': 'return=minimal' };
+
+            const headers = await getSupabaseHeaders(extraHdrs, { requireUserToken: true });
             if (!headers.Authorization) {
               return { ok: false, error: 'Требуется авторизация' };
             }
-            const row = {
-              client_id: clientObj.id,
-              user_id: clientObj.userId || null,
-              client_name: clientObj.name,
-              program_title: clientObj.programTitle || 'ТРЕНИРОВОЧНЫЙ ПЛАН',
-              coach_directive: clientObj.coachDirective || '',
-              client_note: clientObj.clientNote || '',
-              exercises: Array.isArray(clientObj.exercises) ? clientObj.exercises : [],
-              updated_at: new Date().toISOString()
-            };
-            const response = await fetch(`${SUPABASE_URL}/rest/v1/client_programs?on_conflict=client_id`, {
-              method: 'POST',
+
+            const row = isCoachSession
+              ? {
+                  client_id: clientObj.id,
+                  user_id: clientObj.userId || null,
+                  client_name: clientObj.name,
+                  program_title: clientObj.programTitle || 'ТРЕНИРОВОЧНЫЙ ПЛАН',
+                  coach_directive: clientObj.coachDirective || '',
+                  client_note: clientObj.clientNote || '',
+                  exercises: Array.isArray(clientObj.exercises) ? clientObj.exercises : [],
+                  updated_at: new Date().toISOString()
+                }
+              : {
+                  client_note: clientObj.clientNote || '',
+                  exercises: Array.isArray(clientObj.exercises) ? clientObj.exercises : [],
+                  updated_at: new Date().toISOString()
+                };
+
+            const response = await fetch(url, {
+              method,
               headers,
               body: JSON.stringify(row)
             });
